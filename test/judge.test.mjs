@@ -303,9 +303,34 @@ test('en: serious things never get a number, figures of speech do', () => {
   for (const t of ['I died laughing', 'I almost died of embarrassment', 'my phone died in the exam', 'I fell down the stairs and wanted to die', 'I died inside when he read it']) assert.notEqual(read(t).kind, 'care', t);
 });
 
-test('nothing on the page or in a verdict is left in Arabic', async () => {
-  const { CASES, QUESTIONS, NOTES, CARE } = await import('../js/cases.js');
-  const shown = JSON.stringify([CASES.map((c) => [c.label, c.say]), QUESTIONS, NOTES, CARE]);
-  assert.doesNotMatch(shown, /[\u0600-\u06FF]/);
+test('every answer comes back in the language of the story', () => {
+  const arabic = /[\u0621-\u064A]/;
+  const all = (text, answers) => { const r = read(text), v = judge(r, answers); return [v.line, ...v.items.map((i) => i.label), ...questions(r).flatMap((q) => [q.ask, ...q.options.map((o) => o.text)])]; };
+  const answers = { mood: 'bad', seen: 'all', after: 'laughed' };
+  for (const t of ['وقعت عن الدرج', 'ما وقعت عن الدرج بس بحكي مثال', 'طعميت بسة', 'طرطقت الفلافل بالمنقلة', 'وقعت عن الـstairs']) for (const s of all(t, answers)) assert.match(s, arabic, `${t} > ${s}`);
+  for (const t of ['I fell down the stairs', "I didn't fall, just an example", 'fed a cat', 'the falafel protractor incident']) for (const s of all(t, answers)) assert.doesNotMatch(s, arabic, `${t} > ${s}`);
+  assert.match(read('بدي اموت').say, arabic);
+  assert.doesNotMatch(read('I want to die').say, arabic);
+});
+
+const MIXED = {
+  'وقعت عن الدرج in front of everyone': 'fall-stairs',
+  'وقعت عن الـstairs': 'fall-stairs',
+  'بعتت screenshot لنفس الشخص': 'screenshot',
+  'رسبت بالـexam': 'fail-exam',
+  'كبيت coffee على حالي': 'spill',
+  'missed الباص': 'bus',
+};
+for (const [text, id] of Object.entries(MIXED)) test(`mix: ${text}`, () => { const r = read(text); assert.equal(r.cases?.[0]?.id, id); assert.equal(r.lang, 'ar'); });
+
+test('mix: who saw it is understood in either language', () => {
+  assert.equal(read('وقعت عن الدرج in front of everyone').known.seen, 'all');
+});
+
+test('every story speaks both languages', async () => {
+  const { CASES, QUESTIONS, NOTES, CARE, MISSED, TOOK_YOUR_WORD } = await import('../js/cases.js');
+  const arabic = /[\u0621-\u064A]/;
+  const pairs = [...CASES.flatMap((c) => [c.label, c.say]), ...Object.values(QUESTIONS).flatMap((q) => [q.ask, ...q.options.flatMap((o) => [o.text, o.label])]), ...Object.values(NOTES).flatMap((n) => [n.label, n.say]), ...Object.values(CARE), MISSED.label, MISSED.say, TOOK_YOUR_WORD];
+  for (const p of pairs) { for (const s of [p.ar].flat()) assert.match(s, arabic); for (const s of [p.en].flat()) assert.doesNotMatch(s, arabic); }
   for (const c of CASES) { assert.ok(Number.isInteger(c.pts / 5), c.id); assert.ok(c.ar.length && c.en.length, c.id); }
 });

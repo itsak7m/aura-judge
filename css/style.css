@@ -14,22 +14,27 @@ h1, h2, .score, .mark { font-family: var(--display); font-weight: 900; }
 button, textarea { font: inherit; color: inherit; border: 0; border-radius: 0; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--up); outline-offset: 3px; }
-.wall :focus-visible, .why :focus-visible { outline-color: var(--ink); }
+.get:focus-visible { outline-color: var(--ink); }
 h2:focus { outline: none; }
 
 /* The stairwell: a phone screen first. The wall holds the question, the dark mass under the stairs holds the answer. */
 .well { position: relative; min-height: 100svh; display: flex; flex-direction: column; background: var(--ink); }
-.stage { display: block; width: 100%; height: 55svh; min-height: 350px; flex: none; background: var(--wall); }
+.stage { display: block; width: 100%; height: 52svh; min-height: 300px; flex: none; background: var(--wall); }
 .mark { position: absolute; inset-block-start: 14px; inset-inline-start: var(--edge); font-size: 1.125rem; line-height: 1.4; }
-.wall { position: absolute; inset-inline: var(--edge); inset-block-start: 46px; }
-h1 { font-size: clamp(2.9rem, 14.4vw, 3.9rem); line-height: 1.12; letter-spacing: -.02em; }
+.get { position: absolute; top: 8px; right: var(--edge); min-height: 44px; padding: 4px 16px; background: var(--ink); color: var(--wall); font-weight: 700; transition: transform var(--quick), background-color var(--quick); }
+.get:hover { background: #2A3431; } .get:active { transform: translateY(3px); }
+.well:not([data-at="ask"]) .get { visibility: hidden; }
+.wall { position: absolute; inset-inline: var(--edge); inset-block-start: 54px; }
+h1 { font-size: clamp(2rem, calc((100vw - 2 * var(--edge)) / 7.4), 3.9rem); line-height: 1.12; letter-spacing: -.02em; white-space: nowrap; }
+.wall-ask p, .moved { text-align: left; }
 .wall-ask p { max-width: 18em; font-size: 1.125rem; margin-block-start: 8px; }
 .score { font-size: clamp(5.4rem, 29vw, 8rem); line-height: .98; letter-spacing: -.02em; margin-inline-start: -.04em; font-variant-numeric: tabular-nums; }
 .moved { font-size: 1.125rem; font-weight: 700; }
 
 .under { flex: 1; color: var(--wall); padding: 20px var(--edge) 28px; }
-.panel label { display: block; font-weight: 700; margin-block-end: 8px; }
+.panel label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 textarea { display: block; width: 100%; min-height: 84px; padding: 12px 14px; resize: none; background: var(--wall); color: var(--ink); font-size: 1.1875rem; line-height: 1.5; }
+textarea:placeholder-shown { direction: rtl; }
 textarea::placeholder { color: #5C6661; opacity: 1; }
 .go, .plain { min-height: 52px; padding: 10px 22px; font-weight: 700; font-size: 1.125rem; transition: transform var(--quick), background-color var(--quick); }
 .go { background: var(--up); color: var(--ink); }
@@ -40,10 +45,11 @@ textarea::placeholder { color: #5C6661; opacity: 1; }
 #ask .go { width: 100%; margin-block-start: 12px; }
 .hint { min-height: 0; font-weight: 500; color: var(--up); }
 .hint:not(:empty) { margin-block-start: 8px; }
-.tries { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-block-start: 14px; }
+.tries { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-block-start: 14px; }
 .tries button { padding: 8px 0; background: none; color: var(--wall); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: #4B5753; transition: text-decoration-color var(--quick); }
 .tries button:hover { text-decoration-color: var(--up); }
-.quiet { margin-block-start: 10px; color: var(--mute); font-size: .9375rem; }
+.quiet { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; margin-block-start: 12px; color: var(--mute); font-size: .9375rem; }
+.quiet a { color: var(--wall); text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: #4B5753; }
 
 .heard { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; margin-block-end: 6px; }
 .heard:empty { display: none; }
@@ -67,20 +73,18 @@ textarea::placeholder { color: #5C6661; opacity: 1; }
 .panel > :nth-child(2) { animation-delay: 60ms; } .panel > :nth-child(3) { animation-delay: 120ms; } .panel > :nth-child(n+4) { animation-delay: 180ms; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 
-/* Why a staircase */
-.why { background: var(--up); color: var(--ink); }
-.why-stage { display: block; width: 100%; height: 300px; }
-.why-words { padding: 28px var(--edge) 48px; max-width: 40rem; }
-.why h2 { font-size: clamp(2rem, 9vw, 3.4rem); line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }
-.why p { margin-block-start: 14px; font-size: 1.125rem; }
-.why .by { margin-block-start: 28px; font-weight: 700; }
-.why a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 5px; display: inline-block; padding-block: 6px; }
+.how { width: min(420px, calc(100vw - 2 * var(--edge))); padding: 24px; border: 0; background: var(--wall); color: var(--ink); }
+.how::backdrop { background: rgb(11 15 14 / .72); }
+.how h2 { font-size: 1.75rem; line-height: 1.4; }
+.how ol { margin: 12px 0 20px; padding: 0; padding-inline-start: 1.5em; font-size: 1.125rem; } .how li { padding-block: 5px; }
+.how .go { width: 100%; }
 .noscript { padding: 24px; }
 
 @media (min-width: 900px) {
   .well { height: 100svh; min-height: 720px; display: block; overflow: hidden; }
   .stage { position: absolute; inset: 0; height: 100%; }
   .mark { inset-block-start: 28px; font-size: 1.375rem; }
+  .get { top: 24px; min-height: 48px; padding-inline: 22px; font-size: 1.125rem; }
   .wall { inset-block-start: 84px; }
   h1 { font-size: clamp(4.5rem, 7.4vw, 8rem); }
   .wall-ask p { font-size: 1.375rem; max-width: 20em; margin-block-start: 22px; }
@@ -88,9 +92,6 @@ textarea::placeholder { color: #5C6661; opacity: 1; }
   .moved { font-size: 1.5rem; margin-block-start: 8px; }
   /* Under the stairs: the solid side of the staircase */
   .under { position: absolute; inset-inline-end: var(--edge); inset-block-end: 40px; width: min(470px, 38vw); padding: 0; }
-  .why { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; min-height: 640px; }
-  .why-stage { height: 100%; min-height: 640px; order: 2; }
-  .why-words { align-self: center; padding: 72px var(--edge); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

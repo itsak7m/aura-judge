@@ -33,7 +33,7 @@ function clean(stem) {
   if (!cleaned.has(stem)) cleaned.set(stem, normalize(stem.replace('*', '')) + (stem.endsWith('*') ? '*' : ''));
   return cleaned.get(stem);
 }
-const COMPILED = CASES.map((c) => ({ ...c, ways: [c.ar, c.en].map((way) => way.map((g) => g.map(clean))), not: (c.not ?? []).map(clean) }));
+const COMPILED = CASES.map((c) => ({ ...c, ways: [c.ar, c.en, ...(c.ar.length === c.en.length ? [c.ar.map((g, i) => [...g, ...c.en[i]])] : [])].map((way) => way.map((g) => g.map(clean))), not: (c.not ?? []).map(clean) }));
 
 function find(tokens, stem) {
   const words = stem.split(' ');
@@ -91,38 +91,43 @@ function known(tokens) {
   return { seen, after };
 }
 
+/** Any Arabic letter means the person speaks Arabic, even when the rest is English. */
+export const langOf = (raw) => (/[\u0621-\u064A]/.test(String(raw ?? '')) ? 'ar' : 'en');
+
 export function read(raw) {
+  const lang = langOf(raw);
   const text = normalize(raw);
-  if (!/\p{L}/u.test(text)) return { kind: 'empty' };
+  if (!/\p{L}/u.test(text)) return { kind: 'empty', lang };
   const tokens = text.split(' ');
   const care = careFor(tokens, text);
-  if (care) return { kind: 'care', care, say: CARE[care] };
+  if (care) return { kind: 'care', lang, care, say: CARE[care][lang] };
 
   let hits = [];
   for (const c of COMPILED) {
     if (c.not.length && findAny(tokens, c.not)) continue;
-    const found = c.ways.map((way) => way.map((g) => findAny(tokens, g))).find((way) => way.every(Boolean));
+    // The third way is Arabic and English words together: only for someone who is mixing.
+    const found = c.ways.slice(0, lang === 'ar' ? 3 : 2).map((way) => way.map((g) => findAny(tokens, g))).find((way) => way.every(Boolean));
     if (!found) continue;
     hits.push({ c, act: found[0], at: found.flatMap((f) => Array.from({ length: f.size }, (_, k) => f.at + k)), rank: found.length * 10 + (c.boost ?? 0) * 2 });
   }
   if (hits.some((h) => !h.c.wide)) hits = hits.filter((h) => !h.c.wide);
   // «I wanted to die» after a known embarrassing story is a figure of speech. On its own it is not.
-  if (!hits.length && has(tokens, 'wanted to die')) return { kind: 'care', care: 'danger', say: CARE.danger };
+  if (!hits.length && has(tokens, 'wanted to die')) return { kind: 'care', lang, care: 'danger', say: CARE.danger[lang] };
   hits.sort((a, b) => b.rank - a.rank || a.act.at - b.act.at);
-  if (!hits.length) return { kind: 'unknown', text, known: known(tokens), notes: [], cases: [] };
+  if (!hits.length) return { kind: 'unknown', lang, text, known: known(tokens), notes: [], cases: [] };
 
   const picked = [hits[0]];
   const second = hits.slice(1).find((h) => !h.at.some((i) => hits[0].at.includes(i)));
   if (second) picked.push(second);
 
   const notes = [];
-  const note = (id, points = NOTES[id].points) => { if (!notes.some((n) => n.id === id)) notes.push({ id, points, label: NOTES[id].label }); };
+  const note = (id, points = NOTES[id].points) => { if (!notes.some((n) => n.id === id)) notes.push({ id, points, label: NOTES[id].label[lang] }); };
   const cases = picked.map(({ c, act }) => {
     const denied = isDenied(tokens, act);
-    if (c.pts > 0 && denied) return { id: c.id, ...MISSED };
+    if (c.pts > 0 && denied) return { id: c.id, points: MISSED.points, label: MISSED.label[lang], say: MISSED.say[lang] };
     if (c.pts < 0 && denied) note('denial');
     else if (c.pts < 0 && isAlmost(tokens, act)) note('almost', 5 * Math.round(-c.pts / 10));
-    return { id: c.id, points: c.pts, label: c.label, say: c.say };
+    return { id: c.id, points: c.pts, label: c.label[lang], say: c.say[lang] };
   });
 
   if (cases.some((c) => c.points < 0)) {
@@ -133,19 +138,21 @@ export function read(raw) {
     const who = someone >= 0 ? someone + 1 : friend;
     if ((who >= 0 && who <= 2 && act.at === who + 1) || has(tokens, 'friend of mine', 'asking for a friend')) note('friend');
   }
-  return { kind: 'case', text, cases, notes, known: known(tokens) };
+  return { kind: 'case', lang, text, cases, notes, known: known(tokens) };
 }
 
 const base = (reading) => [...reading.cases, ...reading.notes].reduce((n, x) => n + x.points, 0);
 const goesUp = (reading, answers) => (reading.kind === 'unknown' ? answers?.mood === 'good' : base(reading) > 0);
 
+const spoken = (q, lang) => ({ id: q.id, ask: q.ask[lang], options: q.options.map((o) => ({ id: o.id, points: o.points, text: o.text[lang], label: o.label[lang] })) });
+
 /** The questions still open. For an unknown story the first one is always "how was it?". */
 export function questions(reading, answers = {}) {
   if (reading.kind !== 'case' && reading.kind !== 'unknown') return [];
-  if (reading.kind === 'unknown' && !answers.mood) return [QUESTIONS.mood];
+  if (reading.kind === 'unknown' && !answers.mood) return [spoken(QUESTIONS.mood, reading.lang)];
   const up = goesUp(reading, answers);
   return [up ? QUESTIONS.seenUp : QUESTIONS.seenDown, up ? QUESTIONS.afterUp : QUESTIONS.afterDown]
-    .filter((q) => !q.options.some((o) => o.id === reading.known[q.id]));
+    .filter((q) => !q.options.some((o) => o.id === reading.known[q.id])).map((q) => spoken(q, reading.lang));
 }
 
 /** Points per stair. Every number in cases.js is a multiple of this, so a verdict always lands on its own step. */
@@ -160,17 +167,17 @@ export function judge(reading, answers = {}) {
   if (reading.kind === 'unknown') {
     const mood = QUESTIONS.mood.options.find((o) => o.id === answers.mood);
     if (!mood) throw new Error('an unknown story needs an answer first');
-    items.push({ label: mood.label, points: mood.points });
-    say = TOOK_YOUR_WORD;
+    items.push({ label: mood.label[reading.lang], points: mood.points });
+    say = TOOK_YOUR_WORD[reading.lang];
   } else {
     for (const x of [...reading.cases, ...reading.notes]) items.push({ label: x.label, points: x.points });
     const loud = ['example', 'denial', 'friend', 'almost'].find((id) => reading.notes.some((n) => n.id === id));
-    say = loud ? NOTES[loud].say : reading.cases[0].say;
+    say = loud ? NOTES[loud].say[reading.lang] : reading.cases[0].say;
   }
   const up = goesUp(reading, answers);
   for (const q of [up ? QUESTIONS.seenUp : QUESTIONS.seenDown, up ? QUESTIONS.afterUp : QUESTIONS.afterDown]) {
     const pick = q.options.find((o) => o.id === reading.known[q.id]) ?? q.options.find((o) => o.id === answers[q.id]);
-    if (pick) items.push({ label: pick.label, points: pick.points });
+    if (pick) items.push({ label: pick.label[reading.lang], points: pick.points });
   }
   const sum = items.reduce((n, i) => n + i.points, 0);
   const score = Math.max(-100, Math.min(100, sum));

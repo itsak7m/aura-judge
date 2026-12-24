@@ -1,11 +1,13 @@
 import { read, questions, judge, STEP } from './judge.js';
-import { createStage, drawScene, stillState } from './stage.js';
+import { createStage } from './stage.js';
 import { makePicture, sharePicture, signed } from './share.js';
+import { WORDS } from './words.js';
+import './install.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wide = matchMedia('(min-width: 900px)');
-const TRIES = ['Fell down the stairs', 'Waved at a stranger', 'Fed a cat'];
+const TRIES = ['وقعت عن الدرج', 'Missed the bus', 'طعميت بسة'];
 const PANELS = ['ask', 'question', 'verdict', 'care'];
 
 const stage = createStage($('stage'), {
@@ -15,7 +17,7 @@ const stage = createStage($('stage'), {
     : { scale: Math.min(w / 440, h / 400, 1.4), sx: w * (mode === 'show' ? .42 : .5), sy: h * .82 }),
 });
 
-let story = '', reading = null, answers = {}, verdict = null, picture = null, turn = 0;
+let story = '', reading = null, answers = {}, verdict = null, picture = null, turn = 0, words = WORDS.en;
 
 function show(name) {
   for (const p of PANELS) $(p).hidden = p !== name;
@@ -24,19 +26,19 @@ function show(name) {
 const wall = (scored) => { $('wallAsk').hidden = scored; $('wallScore').hidden = !scored; };
 const toTop = () => scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
 
-function movedText(steps) {
-  const n = Math.abs(steps);
-  if (!n) return "You didn't move.";
-  const way = steps < 0 ? 'down' : 'up';
-  return n === 20 ? `All the way ${way}.` : `${n} ${n === 1 ? 'step' : 'steps'} ${way}.`;
+/** Everything after the story speaks the story's language. */
+function speak(lang) {
+  words = WORDS[lang];
+  for (const id of ['question', 'verdict', 'care', 'moved']) { $(id).lang = lang; $(id).dir = lang === 'ar' ? 'rtl' : 'ltr'; }
+  $('share').textContent = words.share; $('again').textContent = words.again; $('careBack').textContent = words.back;
 }
 
 $('ask').addEventListener('submit', (e) => {
   e.preventDefault();
   story = $('story').value.trim();
   reading = read(story); answers = {};
-  if (reading.kind === 'empty') { $('hint').textContent = 'The story first. Two words are enough.'; $('story').focus(); return; }
-  $('hint').textContent = ''; $('story').blur();
+  if (reading.kind === 'empty') { $('hint').textContent = 'احكيلي شو صار أول. Two words are enough.'; $('story').focus(); return; }
+  $('hint').textContent = ''; $('story').blur(); speak(reading.lang);
   if (reading.kind === 'care') { $('careText').textContent = reading.say; show('care'); $('careText').focus({ preventScroll: true }); return; }
   next();
 });
@@ -48,9 +50,9 @@ function next() {
   $('heard').replaceChildren();
   if (reading.kind === 'case' && !Object.keys(answers).length) {
     const what = document.createElement('span'), no = document.createElement('button');
-    what.textContent = `Got it: ${reading.cases.map((c) => c.label).join(', and ')}.`;
-    no.type = 'button'; no.textContent = "No, that's not it";
-    no.onclick = () => { reading = { kind: 'unknown', text: reading.text, known: reading.known, notes: [], cases: [] }; answers = {}; next(); };
+    what.textContent = words.heard(reading.cases.map((c) => c.label));
+    no.type = 'button'; no.textContent = words.no;
+    no.onclick = () => { reading = { kind: 'unknown', lang: reading.lang, text: reading.text, known: reading.known, notes: [], cases: [] }; answers = {}; next(); };
     $('heard').append(what, no);
   }
   $('questionText').textContent = q.ask;
@@ -72,17 +74,17 @@ async function fall() {
   await stage.play(verdict.steps, { onStep: (n, total) => { if (mine === turn) $('score').textContent = signed(n === total ? verdict.score : Math.sign(verdict.steps) * n * STEP); } });
   if (mine !== turn) return;
   $('score').textContent = signed(verdict.score);
-  $('moved').textContent = movedText(verdict.steps);
-  $('stage').setAttribute('aria-label', verdict.steps < 0 ? 'Someone lying on the stairs with a thumb up' : verdict.steps > 0 ? 'Someone standing proudly up the stairs' : 'Someone shrugging on the landing');
+  $('moved').textContent = words.moved(verdict.steps);
+  $('stage').setAttribute('aria-label', verdict.steps < 0 ? words.fell : verdict.steps > 0 ? words.climbed : words.stayed);
   $('line').textContent = verdict.line;
   const row = (label, points, cls = '') => {
     const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
     d.className = cls; dt.textContent = label; dd.textContent = signed(points); dd.dir = 'ltr'; dd.className = points < 0 ? 'minus' : points > 0 ? 'plus' : '';
     d.append(dt, dd); return d;
   };
-  $('bill').replaceChildren(...verdict.items.map((i) => row(i.label, i.points)), row(verdict.capped ? 'Total. The stairs ran out' : 'Total', verdict.score, 'total'));
+  $('bill').replaceChildren(...verdict.items.map((i) => row(i.label, i.points)), row(verdict.capped ? words.totalCapped : words.total, verdict.score, 'total'));
   $('shareNote').textContent = '';
-  picture = makePicture({ story, verdict, link: siteName() }); picture.catch(() => {});
+  picture = makePicture({ story, verdict, link: siteName(), lang: reading.lang }); picture.catch(() => {});
   show('verdict'); $('line').focus({ preventScroll: true });
 }
 
@@ -101,8 +103,8 @@ $('again').onclick = restart; $('careBack').onclick = restart;
 $('share').onclick = async () => {
   try {
     const done = await sharePicture(await picture);
-    $('shareNote').textContent = done === 'saved' ? 'The picture is on your device.' : '';
-  } catch { $('shareNote').textContent = "The picture didn't work. A screenshot will do."; }
+    $('shareNote').textContent = done === 'saved' ? words.saved : '';
+  } catch { $('shareNote').textContent = words.failed; }
 };
 
 $('story').addEventListener('input', () => { $('hint').textContent = ''; stage.lean($('story').value.trim().length / 60); });
@@ -113,13 +115,7 @@ $('tries').replaceChildren(...TRIES.map((t) => {
   return b;
 }));
 
-function drawWhy() {
-  const c = $('whyStage'), r = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), ctx = c.getContext('2d');
-  c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const s = stillState(-3), scale = Math.max(.95, Math.min(r.width / 380, r.height / 330));
-  drawScene(ctx, { w: r.width, h: r.height, scale, x: s.person.x + 30, y: s.person.y, sx: r.width / 2, sy: r.height * .62 }, s);
-}
-function resize() { stage.resize(); drawWhy(); }
+function resize() { stage.resize(); }
 addEventListener('resize', resize);
 document.fonts?.ready.then(resize);
 resize(); stage.start();

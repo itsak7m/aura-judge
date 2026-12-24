@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Aura Judge: what happened?</title>
-<meta name="description" content="Tell it one thing that happened to you. A staircase decides how much aura you lost or gained.">
+<title>Aura Judge | شو صار؟</title>
+<meta name="description" content="احكيلي شو صار، والدرج بيقرر الـaura. Tell it in Arabic or English.">
 <meta name="theme-color" content="#F2F4F1">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://itsak7m.github.io/aura-judge/">
-<meta property="og:title" content="Aura Judge: what happened?">
-<meta property="og:description" content="One moment. The stairs decide your aura.">
+<meta property="og:title" content="Aura Judge | شو صار؟">
+<meta property="og:description" content="احكيلي شو صار. The stairs decide your aura.">
 <meta property="og:image" content="https://itsak7m.github.io/aura-judge/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Aura Judge">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@900&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
@@ -23,11 +26,12 @@
 <main class="well" id="well" data-at="ask">
   <canvas class="stage" id="stage" role="img" aria-label="A staircase with someone standing on the landing in the middle"></canvas>
   <header class="mark">Aura Judge</header>
+  <button class="get" id="get" type="button" lang="ar" dir="rtl">تحميل الـApp</button>
 
   <div class="wall">
     <div class="wall-ask" id="wallAsk">
       <h1>What happened?</h1>
-      <p>The stairs decide your aura.</p>
+      <p lang="ar" dir="rtl">الدرج بيقرر الـaura تبعتك.</p>
     </div>
     <div class="wall-score" id="wallScore" hidden>
       <p class="score" id="score"></p>
@@ -37,12 +41,12 @@
 
   <section class="under" aria-label="Your story and the verdict">
     <form id="ask" class="panel" novalidate>
-      <label for="story">Tell it like you'd tell a friend</label>
-      <textarea id="story" name="story" dir="auto" rows="2" maxlength="160" autocomplete="off" enterkeyhint="go" placeholder="I fell down the stairs in front of everyone"></textarea>
+      <label for="story">شو صار معك؟ What happened?</label>
+      <textarea id="story" name="story" dir="auto" rows="2" maxlength="160" autocomplete="off" enterkeyhint="go" placeholder="وقعت عن الدرج in front of everyone"></textarea>
       <p class="hint" id="hint" role="status"></p>
       <button class="go" type="submit">Judge me</button>
       <div class="tries" id="tries" role="group" aria-label="Ready examples"></div>
-      <p class="quiet">English or Arabic. It never leaves your device.</p>
+      <p class="quiet"><span lang="ar" dir="rtl">عربي أو English، وما بيطلع من جهازك.</span> <a href="https://www.instagram.com/just_ameer7">@just_ameer7</a></p>
     </form>
 
     <div id="question" class="panel" hidden>
@@ -68,16 +72,11 @@
   </section>
 </main>
 
-<section class="why" aria-labelledby="whyTitle">
-  <canvas id="whyStage" class="why-stage" role="img" aria-label="Someone lying on the stairs with a thumb up"></canvas>
-  <div class="why-words">
-    <h2 id="whyTitle">Why stairs?<br>I fell down them.</h2>
-    <p>I told the old version of this site: “I fell down the stairs”, in Arabic. It gave me <strong>+17</strong>.</p>
-    <p>Turns out it couldn't read Arabic, so it was handing out random numbers. This one reads both, and when it doesn't get your story, it asks. It never makes a number up.</p>
-    <p>Ahem, no. I didn't fall. That was just an example.</p>
-    <p class="by">Ameer, <a href="https://www.instagram.com/just_ameer7">@just_ameer7</a></p>
-  </div>
-</section>
-<noscript><p class="noscript">The stairs need JavaScript to work.</p></noscript>
+<dialog class="how" id="how" lang="ar" dir="rtl" aria-labelledby="howTitle">
+  <h2 id="howTitle">كيف بينزل عندك؟</h2>
+  <ol id="howSteps"></ol>
+  <form method="dialog"><button class="go" type="submit">تمام</button></form>
+</dialog>
+<noscript><p class="noscript">الدرج بده JavaScript عشان يشتغل. The stairs need JavaScript.</p></noscript>
 </body>
 </html>
